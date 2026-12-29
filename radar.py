@@ -16,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 
 API_BASE = "https://api.github.com"
 
-# Verified real-money payout repositories and their exact bounty labels
+# 15 verified real-money payout repositories and their exact bounty labels
 TARGETS = [
     {
         "repo": "Expensify/App",
@@ -36,6 +36,20 @@ TARGETS = [
         "repo": "calcom/cal.com",
         "labels": ["$50", "$100", "$200", "$500", "$2K"],
         "payout": "$50-$2K",
+        "max_comments": 12,
+        "max_age_days": 30,
+    },
+    {
+        "repo": "screenpipe/screenpipe",
+        "labels": ["💎 Bounty", "bounty", "$80", "$100", "$150", "$500"],
+        "payout": "$80-$500",
+        "max_comments": 12,
+        "max_age_days": 30,
+    },
+    {
+        "repo": "golemcloud/golem",
+        "labels": ["💎 Bounty", "$1.5K", "$2K", "$2.5K", "$3.5K"],
+        "payout": "$1.5K-$3.5K",
         "max_comments": 12,
         "max_age_days": 30,
     },
@@ -68,13 +82,6 @@ TARGETS = [
         "max_age_days": 30,
     },
     {
-        "repo": "mediar-ai/screenpipe",
-        "labels": ["💎 Bounty"],
-        "payout": "Algora",
-        "max_comments": 12,
-        "max_age_days": 30,
-    },
-    {
         "repo": "remotion-dev/remotion",
         "labels": ["💎 Bounty"],
         "payout": "Algora",
@@ -95,6 +102,27 @@ TARGETS = [
         "max_comments": 12,
         "max_age_days": 30,
     },
+    {
+        "repo": "documenso/documenso",
+        "labels": ["💎 Bounty"],
+        "payout": "Algora",
+        "max_comments": 12,
+        "max_age_days": 30,
+    },
+    {
+        "repo": "maybe-finance/maybe",
+        "labels": ["💎 Bounty"],
+        "payout": "Algora",
+        "max_comments": 12,
+        "max_age_days": 30,
+    },
+    {
+        "repo": "highlight/highlight",
+        "labels": ["💎 Bounty"],
+        "payout": "Algora",
+        "max_comments": 12,
+        "max_age_days": 30,
+    },
 ]
 
 URL_RE = re.compile(r"https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/issues/\d+")
@@ -104,7 +132,7 @@ def gh_request(path, token=None, method="GET", body=None):
     url = path if path.startswith("http") else f"{API_BASE}{path}"
     headers = {
         "Accept": "application/vnd.github+json",
-        "User-Agent": "oss-bounty-radar/1.0",
+        "User-Agent": "oss-bounty-radar/1.1",
         "X-GitHub-Api-Version": "2022-11-28",
     }
     if token:
@@ -140,9 +168,9 @@ def is_candidate_eligible(issue, max_comments, max_age_days, now=None):
     if comments > max_comments:
         return False
     now = now or datetime.now(timezone.utc)
-    created = parse_iso(issue.get("created_at"))
     updated = parse_iso(issue.get("updated_at"))
-    ref_time = created or updated
+    created = parse_iso(issue.get("created_at"))
+    ref_time = updated or created
     if not ref_time:
         return False
     return (now - ref_time) <= timedelta(days=max_age_days)
@@ -166,7 +194,7 @@ def scan_targets(token=None, now=None):
         repo = target["repo"]
         for label_group in target["labels"]:
             enc = urllib.parse.quote(label_group, safe=",")
-            path = f"/repos/{repo}/issues?state=open&labels={enc}&sort=created&direction=desc&per_page=10"
+            path = f"/repos/{repo}/issues?state=open&labels={enc}&sort=updated&direction=desc&per_page=10"
             code, payload = gh_request(path, token=token)
             if code != 200 or not isinstance(payload, list):
                 errors.append({"repo": repo, "labels": label_group, "status": code, "error": str(payload)[:160]})
@@ -190,7 +218,7 @@ def scan_targets(token=None, now=None):
                     "excerpt": (issue.get("body") or "").strip()[:500],
                 }
 
-    candidates = sorted(found_by_url.values(), key=lambda x: (x["comments"], x["createdAt"]))
+    candidates = sorted(found_by_url.values(), key=lambda x: (x["comments"], x["updatedAt"]))
     return candidates, errors
 
 
@@ -203,7 +231,8 @@ def build_alert_issue(candidate, mention_user="EAGLEJT"):
         f"- **Repository**: `{candidate['repo']}`\n"
         f"- **Payout Tier**: `{candidate['payout']}` (label: `{candidate['matchedLabel']}`)\n"
         f"- **Comments at Discovery**: `{candidate['comments']}`\n"
-        f"- **Created At**: `{candidate['createdAt']}`\n"
+        f"- **Created At**: `{candidate.get('createdAt', '')}`\n"
+        f"- **Updated At**: `{candidate.get('updatedAt', '')}`\n"
         f"- **Notify**: @{mention_user}\n\n"
         f"### Issue Excerpt\n"
         f"```\n{candidate['excerpt'] or '(no body)'}\n```\n\n"
@@ -227,7 +256,7 @@ def notify_webhook(webhook_url, candidate):
         webhook_url,
         data=json.dumps(payload).encode("utf-8"),
         method="POST",
-        headers={"Content-Type": "application/json", "User-Agent": "oss-bounty-radar/1.0"},
+        headers={"Content-Type": "application/json", "User-Agent": "oss-bounty-radar/1.1"},
     )
     try:
         urllib.request.urlopen(req, timeout=10).read()
@@ -238,7 +267,7 @@ def notify_webhook(webhook_url, candidate):
 def ping_heartbeat(ping_url):
     if not ping_url:
         return
-    req = urllib.request.Request(ping_url, method="POST", headers={"User-Agent": "oss-bounty-radar/1.0"})
+    req = urllib.request.Request(ping_url, method="POST", headers={"User-Agent": "oss-bounty-radar/1.1"})
     try:
         urllib.request.urlopen(req, timeout=10).read()
         print("[radar] Heartbeat ping delivered.")

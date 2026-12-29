@@ -5,18 +5,22 @@ A zero-dependency Python 3 + GitHub Actions radar that scans **verified real-mon
 ## Why This Exists
 High-value open-source bounties (e.g. Expensify \$250+, Algora, Gumroad, Cal.com) get flooded with proposals within 20–30 minutes of posting. Running a lightweight pure-Python scanner on GitHub Actions every 15 minutes gives you first-mover detection without burning LLM tokens or paying for servers.
 
-## Monitored Verified-Payout Whitelist
+## Monitored Verified-Payout Whitelist (15 Active Repos)
 - `Expensify/App` (`External` + `Help Wanted`, \$250+)
 - `antiwork/gumroad` (`$50` – `$5K`)
 - `calcom/cal.com` (`$50` – `$2K`)
+- `screenpipe/screenpipe` (`$80` – `$500` / `💎 Bounty`)
+- `golemcloud/golem` (`$1.5K` – `$3.5K` / `💎 Bounty`)
 - `CapSoftware/Cap` (`💎 Bounty`)
 - `twentyhq/twenty` (`💎 Bounty`)
 - `activepieces/activepieces` (`💎 Bounty`)
 - `coollabsio/coolify` (`💎 .`)
-- `mediar-ai/screenpipe` (`💎 Bounty`)
 - `remotion-dev/remotion` (`💎 Bounty`)
 - `keephq/keep` (`💎 Bounty`)
 - `triggerdotdev/trigger.dev` (`💎 Bounty`)
+- `documenso/documenso` (`💎 Bounty`)
+- `maybe-finance/maybe` (`💎 Bounty`)
+- `highlight/highlight` (`💎 Bounty`)
 
 ## Quick Test Locally
 ```bash
