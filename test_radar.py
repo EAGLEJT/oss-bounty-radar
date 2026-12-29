@@ -22,9 +22,13 @@ class RadarTest(unittest.TestCase):
         crowded = {**fresh, "comments": 25}
         self.assertFalse(is_candidate_eligible(crowded, max_comments=12, max_age_days=14, now=now))
 
-        # Old issues are skipped
-        stale = {**fresh, "created_at": "2026-10-01T00:00:00Z"}
+        # Old issues with old updated_at are skipped
+        stale = {**fresh, "created_at": "2026-10-01T00:00:00Z", "updated_at": "2026-10-02T00:00:00Z"}
         self.assertFalse(is_candidate_eligible(stale, max_comments=12, max_age_days=14, now=now))
+
+        # Older issue that was just labeled/updated today IS eligible
+        newly_labeled = {**fresh, "created_at": "2026-12-01T00:00:00Z", "updated_at": "2026-12-29T01:50:00Z"}
+        self.assertTrue(is_candidate_eligible(newly_labeled, max_comments=12, max_age_days=14, now=now))
 
     def test_dedup_extracts_target_urls(self):
         issues = [
