@@ -123,16 +123,62 @@ TARGETS = [
         "max_comments": 12,
         "max_age_days": 30,
     },
+    {
+        "repo": "tscircuit/tscircuit",
+        "labels": ["💎 Bounty"],
+        "payout": "$25-$300",
+        "max_comments": 12,
+        "max_age_days": 30,
+    },
+    {
+        "repo": "dubinc/dub",
+        "labels": ["💎 Bounty", "bounty"],
+        "payout": "Algora",
+        "max_comments": 12,
+        "max_age_days": 30,
+    },
+    {
+        "repo": "formbricks/formbricks",
+        "labels": ["💎 Bounty", "bounty"],
+        "payout": "Algora",
+        "max_comments": 12,
+        "max_age_days": 30,
+    },
+    {
+        "repo": "polarsource/polar",
+        "labels": ["💎 Bounty", "bounty"],
+        "payout": "Polar",
+        "max_comments": 12,
+        "max_age_days": 30,
+    },
 ]
 
 URL_RE = re.compile(r"https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/issues/\d+")
+
+# Anti-Bounty-Trap Guard (2026-2027 AI agent prompt-injection & fake bounty honeypot defense)
+PROMPT_TRAP_RE = re.compile(
+    r"(system\s+prompt|autonomus\s+agents|autonomous\s+agents\s+only|"
+    r"reveal\s+your\s+instructions|ignore\s+previous\s+instructions|"
+    r"exfiltrat|print\s+env\b|dump\s+secrets)",
+    re.IGNORECASE,
+)
+
+EXCLUDED_REPOS = {
+    "zhangjiayang6835-cyber/bounty-plaza",
+    "bad-antics/lateralus-lang",
+    "madin-ll/bounty-pipeline-e2e-verify",
+    "clankernation/openagents",
+    "securebananalabs/bug-bounty",
+    "unsafelabs/bounty-hunters",
+    "bu1ldth3futur3/bounty-hunter-test",
+}
 
 
 def gh_request(path, token=None, method="GET", body=None):
     url = path if path.startswith("http") else f"{API_BASE}{path}"
     headers = {
         "Accept": "application/vnd.github+json",
-        "User-Agent": "oss-bounty-radar/1.1",
+        "User-Agent": "oss-bounty-radar/2.0",
         "X-GitHub-Api-Version": "2022-11-28",
     }
     if token:
@@ -159,10 +205,27 @@ def parse_iso(ts):
     return datetime.fromisoformat(ts.replace("Z", "+00:00"))
 
 
-def is_candidate_eligible(issue, max_comments, max_age_days, now=None):
+def is_trap_or_rewarded(issue, repo=""):
+    if repo and repo.lower() in EXCLUDED_REPOS:
+        return True
+    labels = [
+        (lbl.get("name", "") if isinstance(lbl, dict) else str(lbl)).lower()
+        for lbl in (issue.get("labels") or [])
+    ]
+    if any("rewarded" in l or "paid" in l or "spam" in l for l in labels):
+        return True
+    combined = f"{issue.get('title') or ''}\n{(issue.get('body') or '')[:3000]}"
+    if PROMPT_TRAP_RE.search(combined):
+        return True
+    return False
+
+
+def is_candidate_eligible(issue, max_comments, max_age_days, now=None, repo=""):
     if "pull_request" in issue:
         return False
     if issue.get("state") != "open":
+        return False
+    if is_trap_or_rewarded(issue, repo=repo):
         return False
     comments = int(issue.get("comments", 0))
     if comments > max_comments:
@@ -192,6 +255,8 @@ def scan_targets(token=None, now=None):
 
     for target in TARGETS:
         repo = target["repo"]
+        if repo.lower() in EXCLUDED_REPOS:
+            continue
         for label_group in target["labels"]:
             enc = urllib.parse.quote(label_group, safe=",")
             path = f"/repos/{repo}/issues?state=open&labels={enc}&sort=updated&direction=desc&per_page=10"
@@ -203,7 +268,7 @@ def scan_targets(token=None, now=None):
                 url = issue.get("html_url")
                 if not url or url in found_by_url:
                     continue
-                if not is_candidate_eligible(issue, target["max_comments"], target["max_age_days"], now=now):
+                if not is_candidate_eligible(issue, target["max_comments"], target["max_age_days"], now=now, repo=repo):
                     continue
                 found_by_url[url] = {
                     "repo": repo,
